@@ -12,12 +12,15 @@ login/register flow, copied from that repo's `web/` folder.
 ## One-time setup
 
 1. **Database.** In your Supabase project (the same one Marktmonitor uses):
-   open **SQL Editor > New query**, paste the contents of
-   [`supabase/schema.sql`](supabase/schema.sql), and run it. This creates the
+   first run Scrappingtool-v2's `supabase/page_access.sql` (per-page access;
+   defines `has_page_access()`), then open **SQL Editor > New query**, paste
+   the contents of [`supabase/schema.sql`](supabase/schema.sql), and run it.
+   This creates the
    `companies` and `contacts` tables, keeps `contact_count` in sync
-   automatically, turns on row-level security (any signed-in user can read
-   and write — same trust model Marktmonitor already uses), enables realtime,
-   and seeds two example companies.
+   automatically, turns on row-level security (only users with the
+   `leadbeheer.dashboard` page permission — managed in the Marktmonitor admin
+   panel — can read and write), enables realtime, and seeds two example
+   companies.
 2. **GitHub Pages.** In this repo's Settings > Pages, set **Source** to
    "GitHub Actions" (only needs doing once). The workflow in
    [`.github/workflows/deploy-pages.yml`](.github/workflows/deploy-pages.yml)

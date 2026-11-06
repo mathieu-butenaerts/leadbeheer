@@ -4,6 +4,9 @@
 -- `auth.users` accounts — anyone who can already log in to Marktmonitor can log
 -- in here too, no new registration needed.
 --
+-- PREREQUISITE: run Scrappingtool-v2's supabase/page_access.sql FIRST (it
+-- defines public.has_page_access() used by the RLS policies near the bottom).
+--
 -- Safe to re-run: every statement below is guarded (if not exists / drop if
 -- exists / on conflict), so running this again after a partial failure won't
 -- duplicate or break anything.
@@ -165,10 +168,12 @@ drop trigger if exists trg_contacts_count_upd on public.contacts;
 create trigger trg_contacts_count_upd after update of company_id on public.contacts
   for each row execute function public.leads_sync_contact_count();
 
--- Row-level security: any signed-in (authenticated) user can read and write.
--- Mirrors the same trust model Marktmonitor already uses for status updates
--- on the `tenders` table — access control lives in Supabase Auth, not in the
--- page being "private".
+-- Row-level security: only users with access to the 'leadbeheer.dashboard'
+-- page (managed in the Marktmonitor admin panel; admins always have it) can
+-- read and write. public.has_page_access() comes from Scrappingtool-v2's
+-- supabase/page_access.sql, so that script MUST be run BEFORE this one —
+-- otherwise the policies below fail with "function has_page_access does not
+-- exist". Keep these policies in sync with section 6 of page_access.sql.
 alter table public.companies    enable row level security;
 alter table public.contacts     enable row level security;
 alter table public.tags         enable row level security;
@@ -176,45 +181,50 @@ alter table public.company_tags enable row level security;
 
 drop policy if exists "authenticated read companies" on public.companies;
 create policy "authenticated read companies" on public.companies
-  for select to authenticated using (true);
+  for select to authenticated using (public.has_page_access('leadbeheer.dashboard'));
 
 drop policy if exists "authenticated write companies" on public.companies;
 create policy "authenticated write companies" on public.companies
-  for all to authenticated using (true) with check (true);
+  for all to authenticated using (public.has_page_access('leadbeheer.dashboard'))
+    with check (public.has_page_access('leadbeheer.dashboard'));
 
 drop policy if exists "authenticated read contacts" on public.contacts;
 create policy "authenticated read contacts" on public.contacts
-  for select to authenticated using (true);
+  for select to authenticated using (public.has_page_access('leadbeheer.dashboard'));
 
 drop policy if exists "authenticated write contacts" on public.contacts;
 create policy "authenticated write contacts" on public.contacts
-  for all to authenticated using (true) with check (true);
+  for all to authenticated using (public.has_page_access('leadbeheer.dashboard'))
+    with check (public.has_page_access('leadbeheer.dashboard'));
 
 drop policy if exists "authenticated read tags" on public.tags;
 create policy "authenticated read tags" on public.tags
-  for select to authenticated using (true);
+  for select to authenticated using (public.has_page_access('leadbeheer.dashboard'));
 
 drop policy if exists "authenticated write tags" on public.tags;
 create policy "authenticated write tags" on public.tags
-  for all to authenticated using (true) with check (true);
+  for all to authenticated using (public.has_page_access('leadbeheer.dashboard'))
+    with check (public.has_page_access('leadbeheer.dashboard'));
 
 drop policy if exists "authenticated read company_tags" on public.company_tags;
 create policy "authenticated read company_tags" on public.company_tags
-  for select to authenticated using (true);
+  for select to authenticated using (public.has_page_access('leadbeheer.dashboard'));
 
 drop policy if exists "authenticated write company_tags" on public.company_tags;
 create policy "authenticated write company_tags" on public.company_tags
-  for all to authenticated using (true) with check (true);
+  for all to authenticated using (public.has_page_access('leadbeheer.dashboard'))
+    with check (public.has_page_access('leadbeheer.dashboard'));
 
 alter table public.company_superscore_history enable row level security;
 
 drop policy if exists "authenticated read superscore history" on public.company_superscore_history;
 create policy "authenticated read superscore history" on public.company_superscore_history
-  for select to authenticated using (true);
+  for select to authenticated using (public.has_page_access('leadbeheer.dashboard'));
 
 drop policy if exists "authenticated write superscore history" on public.company_superscore_history;
 create policy "authenticated write superscore history" on public.company_superscore_history
-  for all to authenticated using (true) with check (true);
+  for all to authenticated using (public.has_page_access('leadbeheer.dashboard'))
+    with check (public.has_page_access('leadbeheer.dashboard'));
 
 -- Live updates in the browser (company/contact/tag changes push to every
 -- open tab). Wrapped so re-running this script (or a table already being a

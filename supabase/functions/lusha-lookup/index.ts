@@ -60,9 +60,8 @@ Deno.serve(async (req) => {
   }
 
   // Require a signed-in Leadbeheer user — same trust model as the rest of
-  // the app (any authenticated account, gated by Supabase Auth, same as the
-  // companies/contacts RLS policies), rather than open to anyone who finds
-  // the function URL.
+  // the app (Supabase Auth + page access, same as the companies/contacts RLS
+  // policies), rather than open to anyone who finds the function URL.
   const authHeader = req.headers.get("Authorization");
   if (!authHeader) return json({ error: "Not signed in" }, 401);
   const supabase = createClient(SUPABASE_URL!, SUPABASE_ANON_KEY!, {
@@ -70,6 +69,16 @@ Deno.serve(async (req) => {
   });
   const { data: userData, error: authError } = await supabase.auth.getUser();
   if (authError || !userData?.user) return json({ error: "Not signed in" }, 401);
+
+  // ...and that account must have access to the Leadbeheer page (same check
+  // the RLS policies use; admins always pass). Calls public.has_page_access()
+  // from page_access.sql with the caller's own JWT, so auth.uid() resolves to
+  // them. Fails closed: an error (e.g. page_access.sql not run yet) means 403.
+  const { data: hasAccess, error: accessError } = await supabase.rpc("has_page_access", {
+    p_key: "leadbeheer.dashboard",
+  });
+  if (accessError) console.error("has_page_access failed:", accessError);
+  if (hasAccess !== true) return json({ error: "No access to Leadbeheer" }, 403);
 
   let body: { type?: string; query?: Record<string, unknown> };
   try {

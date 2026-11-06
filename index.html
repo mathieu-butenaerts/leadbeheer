@@ -2926,8 +2926,8 @@
   // });
 
   (async function boot() {
-    var profile = await window.requireUser();
-    if (!profile) return; // requireUser already redirected to login.html
+    var profile = await window.requirePage("leadbeheer.dashboard");
+    if (!profile) return; // requirePage already redirected to login.html or showed the no-access notice
 
     if (profile.role === "admin") $("#adminLink").style.display = "inline-flex";
 
