@@ -72,7 +72,7 @@ def fetch_notes(base_url, headers):
     after notes were added; until then PostgREST answers 404 -- that's "no
     notes yet", not a reason to fail the whole nightly backup."""
     try:
-        return fetch_all(base_url, headers, "notes")
+        return fetch_all(base_url, headers, "notes", order="id.asc")
     except requests.HTTPError as exc:
         if exc.response is not None and exc.response.status_code == 404:
             print("No notes table yet (run supabase/schema.sql) -- backing up without notes.")
@@ -202,10 +202,10 @@ def main():
     headers = {"apikey": service_key, "Authorization": f"Bearer {service_key}"}
 
     print("Fetching companies, contacts, tags, company_tags...")
-    companies = fetch_all(supabase_url, headers, "companies", order="name.asc")
-    contacts = fetch_all(supabase_url, headers, "contacts")
-    tags = fetch_all(supabase_url, headers, "tags")
-    company_tags = fetch_all(supabase_url, headers, "company_tags")
+    companies = fetch_all(supabase_url, headers, "companies", order="name.asc,id.asc")
+    contacts = fetch_all(supabase_url, headers, "contacts", order="id.asc")
+    tags = fetch_all(supabase_url, headers, "tags", order="id.asc")
+    company_tags = fetch_all(supabase_url, headers, "company_tags", order="company_id.asc,tag_id.asc")
     notes = fetch_notes(supabase_url, headers)
 
     rows = build_rows(companies, contacts, tags, company_tags, notes)

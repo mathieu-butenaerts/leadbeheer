@@ -3224,6 +3224,26 @@
   //   if (file) handleCrystalBallImportFile(file);
   // });
 
+  // Supabase answers any one request with at most 1000 rows (without saying
+  // there's more), so a table has to be read in pages. Keeps going until a
+  // page comes back empty, which also works if the server's cap is lower
+  // than the page asked for. The order must be unique, or rows can repeat or
+  // go missing between pages. Resolves to { data, error } like a plain query.
+  function fetchAll(table, orderColumns) {
+    var rows = [];
+    function next() {
+      var query = supabase.from(table).select("*");
+      orderColumns.forEach(function (col) { query = query.order(col); });
+      return query.range(rows.length, rows.length + 999).then(function (res) {
+        if (res.error) return { data: null, error: res.error };
+        if (!res.data.length) return { data: rows, error: null };
+        rows = rows.concat(res.data);
+        return next();
+      });
+    }
+    return next();
+  }
+
   (async function boot() {
     var profile = await window.requireUser();
     if (!profile) return; // requireUser already redirected to login.html
@@ -3232,11 +3252,11 @@
     state.me = { id: profile.id, email: profile.email, role: profile.role };
 
     Promise.all([
-      supabase.from("companies").select("*").order("name"),
-      supabase.from("contacts").select("*"),
-      supabase.from("tags").select("*").order("name"),
-      supabase.from("company_tags").select("*"),
-      supabase.from("notes").select("*")
+      fetchAll("companies", ["name", "id"]),
+      fetchAll("contacts", ["id"]),
+      fetchAll("tags", ["name", "id"]),
+      fetchAll("company_tags", ["company_id", "tag_id"]),
+      fetchAll("notes", ["id"])
     ]).then(function (results) {
       var companiesRes = results[0], contactsRes = results[1], tagsRes = results[2], companyTagsRes = results[3], notesRes = results[4];
       // Notes are separate on purpose: until supabase/schema.sql has been run
